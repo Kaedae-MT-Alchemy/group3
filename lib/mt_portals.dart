@@ -159,10 +159,17 @@ class MTPortalService {
 }
 
 class MTRoleApplicationPage extends StatefulWidget {
-  const MTRoleApplicationPage({super.key});
+  const MTRoleApplicationPage({super.key, this.initialOrganization = ''});
+  final String initialOrganization;
   @override State<MTRoleApplicationPage> createState() => _MTRoleApplicationPageState();
 }
 class _MTRoleApplicationPageState extends State<MTRoleApplicationPage> {
+  @override
+  void initState() {
+    super.initState();
+    _org.text = widget.initialOrganization;
+  }
+
   final _key = GlobalKey<FormState>();
   final _org = TextEditingController(); final _industry = TextEditingController();
   final _reg = TextEditingController(); final _employees = TextEditingController();

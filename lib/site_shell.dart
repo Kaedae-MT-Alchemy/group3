@@ -77,6 +77,94 @@ class _MTAlchemyAssistantChatDialogState extends State<MTAlchemyAssistantChatDia
   final messages = <_MTChatMessage>[
     const _MTChatMessage('Hi! Welcome to MT Alchemy. I can help you find courses, services and products. What would you like to explore?'),
   ];
+  String? _saveWarning;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  /// Load up to 30 recent exchanges for the signed-in account.
+  Future<void> _loadHistory() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return; // Guest chats remain local; do not enable public Firestore writes.
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('assistantChats')
+          .doc(user.uid)
+          .collection('messages')
+          .orderBy('createdAt', descending: true)
+          .limit(30)
+          .get();
+      if (!mounted) return;
+      final history = <_MTChatMessage>[];
+      for (final doc in snapshot.docs.reversed) {
+        final data = doc.data();
+        final question = data['question'];
+        final answer = data['answer'];
+        if (question is String && answer is String) {
+          history.add(_MTChatMessage(question, fromVisitor: true));
+          history.add(_MTChatMessage(answer));
+        }
+      }
+      if (history.isNotEmpty) {
+        setState(() => messages.insertAll(1, history));
+        _scrollToLatest();
+      }
+    } on FirebaseException {
+      if (mounted) {
+        setState(() => _saveWarning = 'Chat history could not be loaded.');
+      }
+    }
+  }
+
+  /// Save one question/answer exchange and an admin-visible chat summary.
+  Future<void> _saveExchange(String question, String answer) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final chat = FirebaseFirestore.instance.collection('assistantChats').doc(user.uid);
+      final message = chat.collection('messages').doc();
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(chat, {
+        'userId': user.uid,
+        'email': user.email ?? '',
+        'lastQuestion': question,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      batch.set(message, {
+        'userId': user.uid,
+        'question': question,
+        'answer': answer,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
+      if (mounted && _saveWarning != null) {
+        setState(() => _saveWarning = null);
+      }
+    } on FirebaseException {
+      if (mounted) {
+        setState(() => _saveWarning = 'This message was not saved. Check your Firestore rules or connection.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saveWarning = 'This message was not saved. Please try again.');
+      }
+    }
+  }
+
+  void _scrollToLatest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && scrollController.hasClients) {
+        scrollController.animateTo(
+          scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -91,13 +179,13 @@ class _MTAlchemyAssistantChatDialogState extends State<MTAlchemyAssistantChatDia
       return 'Visit Learning Hub to explore Emotional Intelligence, Mindfulness and Leadership courses. You can filter courses by topic.';
     }
     if (q.contains('certificate') || q.contains('quiz') || q.contains('test')) {
-      return 'Courses include learning modules and quizzes. A certificate can be viewed after completing the required learning steps. Full progress tracking will be connected to Firebase.';
+      return 'Your learning progress is saved to your account in Firebase. Complete the EQ course modules, take the final quiz and download your certificate after meeting the course requirements.';
     }
     if (q.contains('company') || q.contains('business') || q.contains('team') || q.contains('corporate') || q.contains('employer')) {
       return 'MT Alchemy offers corporate solutions in emotional intelligence, leadership, communication, team development and well-being. Visit For Organizations to enquire.';
     }
     if (q.contains('store') || q.contains('buy') || q.contains('product') || q.contains('workbook') || q.contains('price')) {
-      return 'You can browse digital resources and physical learning products in Store. Prices and checkout are currently demonstrative until the payment integration is ready.';
+      return 'Browse digital and physical learning products in Store. You can add items to your cart, use our demo checkout and view saved orders. No real payment is charged.';
     }
     if (q.contains('contact') || q.contains('enquiry') || q.contains('help')) {
       return 'You can send an enquiry from our Contact page. Choose the service you are interested in and leave your message.';
@@ -111,20 +199,18 @@ class _MTAlchemyAssistantChatDialogState extends State<MTAlchemyAssistantChatDia
   void _send([String? suggested]) {
     final text = (suggested ?? input.text).trim();
     if (text.isEmpty) return;
+    if (text.length > 500) {
+      setState(() => _saveWarning = 'Please keep your question under 500 characters.');
+      return;
+    }
+    final answer = _answerFor(text);
     setState(() {
       messages.add(_MTChatMessage(text, fromVisitor: true));
-      messages.add(_MTChatMessage(_answerFor(text)));
+      messages.add(_MTChatMessage(answer));
       input.clear();
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && scrollController.hasClients) {
-        scrollController.animateTo(
-          scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+    _scrollToLatest();
+    _saveExchange(text, answer);
   }
 
   @override
@@ -154,7 +240,7 @@ class _MTAlchemyAssistantChatDialogState extends State<MTAlchemyAssistantChatDia
                 const Expanded(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('MT Alchemy Assistant',
+                    Text('MT Alchemy Virtual Assistant',
                         style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
                     Text('Course & website FAQ',
                         style: TextStyle(color: Colors.white70, fontSize: 11)),
@@ -167,6 +253,25 @@ class _MTAlchemyAssistantChatDialogState extends State<MTAlchemyAssistantChatDia
                 ),
               ]),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                FirebaseAuth.instance.currentUser == null
+                    ? 'Sign in to save your chat history.'
+                    : 'Messages are saved to Firebase. Please avoid sharing sensitive information.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 10, color: Colors.black54),
+              ),
+            ),
+            if (_saveWarning != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 5, 14, 0),
+                child: Text(
+                  _saveWarning!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 11, color: Colors.redAccent),
+                ),
+              ),
             Expanded(
               child: ListView.builder(
                 controller: scrollController,

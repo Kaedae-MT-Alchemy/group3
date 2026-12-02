@@ -142,7 +142,7 @@ class MTAlchemyApp extends StatelessWidget {
             page = const RegisterPage();
             break;
           case '/apply-role':
-            page = const MTRoleApplicationPage();
+            page = MTRoleApplicationPage(initialOrganization: settings.arguments is String ? settings.arguments as String : '');
             break;
           case '/my-invitations':
             page = const MTMyInvitationsPage();
@@ -1416,7 +1416,7 @@ class _HomeHeroState extends State<HomeHero> with SingleTickerProviderStateMixin
                 if (desktop) {
                   return Row(
                     children: [
-                      Expanded(flex: 9, child: copy),
+                      Expanded(flex: 9, child: FadeSlideIn(beginY: 10, milliseconds: 480, child: copy)),
                       const SizedBox(width: 42),
                       Expanded(flex: 11, child: heroVisual),
                     ],
@@ -1425,7 +1425,7 @@ class _HomeHeroState extends State<HomeHero> with SingleTickerProviderStateMixin
 
                 return Column(
                   children: [
-                    copy,
+                    FadeSlideIn(beginY: 10, milliseconds: 480, child: copy),
                     const SizedBox(height: 30),
                     heroVisual,
                   ],
@@ -2295,140 +2295,169 @@ class ImpactStorySection extends StatelessWidget {
 class HomeLearningSnapshotSection extends StatelessWidget {
   const HomeLearningSnapshotSection({super.key});
 
+  Widget _courseCard({required int percentage, required int finished, required bool enrolled}) {
+    return Container(
+      padding: const EdgeInsets.all(25),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(27)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(15),
+            child: Image.asset('assets/images/course_eq.jpg', width: 92, height: 82, fit: BoxFit.cover),
+          ),
+          const SizedBox(width: 15),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Emotional Intelligence Fundamentals',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text(enrolled ? '$finished of 5 modules completed' : 'Your learning journey starts here',
+                style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          ])),
+        ]),
+        const SizedBox(height: 20),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          const Text('Your course progress', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text('$percentage%', style: const TextStyle(color: AppColors.blue, fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 12),
+        MTAnimatedProgressBar(value: percentage / 100, height: 10),
+        const SizedBox(height: 20),
+        Text(enrolled
+            ? 'Saved to your personal learning account.'
+            : 'Explore the course and start learning at your own pace.',
+            style: const TextStyle(color: Colors.black54, height: 1.5)),
+      ]),
+    );
+  }
+
+  Widget _guestCard() => Container(
+    padding: const EdgeInsets.all(25),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(27)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Image.asset('assets/images/course_eq.jpg',
+            width: double.infinity, height: 165, fit: BoxFit.cover),
+      ),
+      const SizedBox(height: 16),
+      const Text('Emotional Intelligence Fundamentals',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 9),
+      const Text('Five practical modules, video lessons, reflection activities and a final assessment.',
+          style: TextStyle(color: Colors.black54, height: 1.55)),
+      const SizedBox(height: 15),
+      Wrap(spacing: 9, runSpacing: 9, children: const [
+        SnapshotChip(icon: Icons.play_lesson_rounded, text: '5 learning modules'),
+        SnapshotChip(icon: Icons.workspace_premium_outlined, text: 'Course certificate'),
+      ]),
+    ]),
+  );
+
+  Widget _rightPanel(User? user) {
+    if (user == null) return _guestCard();
+    return StreamBuilder<MTProgress?>(
+      stream: MTProgressService.watch(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(27)),
+            child: const Text('Your learning progress is temporarily unavailable. You can still explore our courses.'),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(27)),
+            child: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        final progress = snapshot.data;
+        return _courseCard(
+          percentage: progress?.percent ?? 0,
+          finished: progress?.completedModules.length ?? 0,
+          enrolled: progress != null,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SectionWrapper(
-      child: Container(
-        padding: const EdgeInsets.all(34),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF1F4FF),
-          borderRadius: BorderRadius.circular(34),
-          border: Border.all(color: AppColors.blue.withOpacity(0.1)),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final desktop = constraints.maxWidth > 850;
-            final intro = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'YOUR LEARNING SPACE',
-                  style: TextStyle(
-                    color: AppColors.blue,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Pick up where you left off.',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppColors.dark,
-                    fontSize: 35,
-                    height: 1.1,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'This prototype opens as a demo learner account, so you can immediately see learning progress, modules, quiz results and certificates.',
-                  style: TextStyle(color: Colors.black54, height: 1.65),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton.icon(
-                  onPressed: () => goTo(context, '/dashboard'),
-                  icon: const Icon(Icons.dashboard_rounded),
-                  label: const Text('Open My Learning'),
-                ),
-              ],
-            );
-
-            final progress = Container(
-              padding: const EdgeInsets.all(25),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(27),
-              ),
-              child: Column(
+      child: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, auth) {
+          final user = auth.data;
+          return Container(
+            padding: const EdgeInsets.all(34),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F4FF),
+              borderRadius: BorderRadius.circular(34),
+              border: Border.all(color: AppColors.blue.withOpacity(0.1)),
+            ),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final desktop = constraints.maxWidth > 850;
+              final intro = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(15),
-                        child: Image.asset(
-                          'assets/images/course_eq.jpg',
-                          width: 92,
-                          height: 82,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      const SizedBox(width: 15),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Emotional Intelligence Fundamentals',
-                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-                            ),
-                            SizedBox(height: 5),
-                            Text(
-                              'Module 3 of 5 • In progress',
-                              style: TextStyle(color: Colors.black45, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  const Text('YOUR LEARNING SPACE', style: TextStyle(
+                      color: AppColors.blue, fontSize: 12,
+                      fontWeight: FontWeight.w800, letterSpacing: 1)),
+                  const SizedBox(height: 14),
+                  Text(user == null ? 'Your growth starts here.' : 'Pick up where you left off.',
+                      style: GoogleFonts.plusJakartaSans(
+                          color: AppColors.dark, fontSize: 35, height: 1.1, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 14),
+                  Text(user == null
+                      ? 'Explore practical learning experiences in emotional intelligence, leadership and communication. Create an account to track your own progress.'
+                      : 'Your course progress belongs to your account. Continue learning, complete assessments and earn your certificate.',
+                      style: const TextStyle(color: Colors.black54, height: 1.65)),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: () => goTo(context, user == null ? '/learning' : '/dashboard'),
+                    icon: Icon(user == null ? Icons.explore_rounded : Icons.dashboard_rounded),
+                    label: Text(user == null ? 'Explore Courses' : 'Open My Learning'),
                   ),
-                  const SizedBox(height: 22),
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Course progress', style: TextStyle(fontWeight: FontWeight.w700)),
-                      Text('65%', style: TextStyle(color: AppColors.blue, fontWeight: FontWeight.w900)),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  const LinearProgressIndicator(
-                    value: 0.65,
-                    minHeight: 10,
-                    borderRadius: BorderRadius.all(Radius.circular(20)),
-                  ),
-                  const SizedBox(height: 18),
-                  const Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      SnapshotChip(icon: Icons.check_circle_rounded, text: '2 modules completed'),
-                      SnapshotChip(icon: Icons.schedule_rounded, text: '7 learning hours'),
-                      SnapshotChip(icon: Icons.emoji_events_rounded, text: '1 certificate'),
-                    ],
-                  ),
-                ],
-              ),
-            );
-
-            if (desktop) {
-              return Row(
-                children: [
-                  Expanded(child: intro),
-                  const SizedBox(width: 35),
-                  Expanded(child: progress),
                 ],
               );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [intro, const SizedBox(height: 28), progress],
-            );
-          },
-        ),
+              final panel = _rightPanel(user);
+              if (desktop) {
+                return Row(children: [
+                  Expanded(child: intro),
+                  const SizedBox(width: 35),
+                  Expanded(child: panel),
+                ]);
+              }
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                intro, const SizedBox(height: 28), panel,
+              ]);
+            }),
+          );
+        },
       ),
     );
   }
+}
+
+/// One-time, lightweight animation driven by the *real* Firestore percentage.
+class MTAnimatedProgressBar extends StatelessWidget {
+  const MTAnimatedProgressBar({super.key, required this.value, this.height = 10});
+  final double value;
+  final double height;
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween<double>(begin: 0, end: value.clamp(0.0, 1.0).toDouble()),
+    duration: const Duration(milliseconds: 480),
+    curve: Curves.easeOutCubic,
+    builder: (context, animated, _) => LinearProgressIndicator(
+      value: animated,
+      minHeight: height,
+      borderRadius: BorderRadius.circular(16),
+      backgroundColor: AppColors.iceBlue,
+      valueColor: const AlwaysStoppedAnimation<Color>(AppColors.blue),
+    ),
+  );
 }
 
 class SnapshotChip extends StatelessWidget {
@@ -3529,40 +3558,15 @@ class FounderSection extends StatelessWidget {
           builder: (context, constraints) {
             final desktop = constraints.maxWidth > 800;
 
-            final portrait = Container(
-              height: 360,
-              decoration: BoxDecoration(
-                color: AppColors.yellow,
-                borderRadius: BorderRadius.circular(26),
-              ),
-              child: const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.person_outline_rounded,
-                      color: AppColors.deepBlue,
-                      size: 82,
-                    ),
-                    SizedBox(height: 14),
-                    Text(
-                      'Founder Photo',
-                      style: TextStyle(
-                        color: AppColors.deepBlue,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Placeholder — replace when official photo is available',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.deepBlue,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
+            final portrait = ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: Image.asset(
+                'assets/images/mabel_tan_founder.webp',
+                height: 360,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                alignment: const Alignment(0, -0.2),
+                semanticLabel: 'Official MT Alchemy founder portrait',
               ),
             );
 
@@ -6792,6 +6796,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final nameController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
+  final organizationController = TextEditingController();
   bool isSubmitting = false;
   bool createAccount = false;
   bool showPassword = false;
@@ -6802,6 +6807,7 @@ class _RegisterPageState extends State<RegisterPage> {
     nameController.dispose();
     emailController.dispose();
     passwordController.dispose();
+    organizationController.dispose();
     super.dispose();
   }
 
@@ -6810,6 +6816,8 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() => isSubmitting = true);
 
     try {
+      String nextRoute = '/dashboard';
+      String? nextArgument;
       if (createAccount) {
         final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
           email: emailController.text.trim(),
@@ -6832,6 +6840,10 @@ class _RegisterPageState extends State<RegisterPage> {
           'role': 'individual',
           'createdAt': FieldValue.serverTimestamp(),
         });
+        if (accountType == 'Employer') {
+          nextRoute = '/apply-role';
+          nextArgument = organizationController.text.trim();
+        }
 
       } else {
         final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
@@ -6840,6 +6852,16 @@ class _RegisterPageState extends State<RegisterPage> {
         );
         if (credential.user != null) {
           await MTUserService.ensureIndividualProfile(credential.user!);
+          final profileDocument = await FirebaseFirestore.instance
+              .collection('users').doc(credential.user!.uid).get();
+          final role = (profileDocument.data()?['role'] as String? ?? 'individual')
+              .trim().toLowerCase();
+          nextRoute = switch (role) {
+            'admin' => '/admin',
+            'trainer' => '/trainer',
+            'employer' => '/employer',
+            _ => '/dashboard',
+          };
         }
       }
 
@@ -6849,7 +6871,9 @@ class _RegisterPageState extends State<RegisterPage> {
             ? 'Account created successfully!'
             : 'Logged in successfully!')),
       );
-      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+      Navigator.pushNamedAndRemoveUntil(
+        context, nextRoute, (route) => false, arguments: nextArgument,
+      );
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
       String message;
@@ -6887,6 +6911,73 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
+  Future<void> _showPasswordReset() async {
+    String resetEmail = emailController.text.trim();
+    var sending = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, update) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: const Text('Reset your password'),
+          content: SizedBox(
+            width: 410,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('Enter the email address linked to your MT Alchemy account. We will send a password reset link.'),
+              const SizedBox(height: 18),
+              TextFormField(
+                initialValue: resetEmail,
+                onChanged: (value) => resetEmail = value,
+                enabled: !sending,
+                autofocus: true,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(labelText: 'Email address'),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton.icon(
+              onPressed: sending ? null : () async {
+                final email = resetEmail.trim();
+                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(content: Text('Please enter a valid email address.')),
+                  );
+                  return;
+                }
+                update(() => sending = true);
+                try {
+                  await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+                  if (!dialogContext.mounted) return;
+                  Navigator.pop(dialogContext);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('If this email is registered, a password reset link will be sent. Please check your inbox and spam folder.')),
+                  );
+                } on FirebaseAuthException catch (error) {
+                  if (!dialogContext.mounted) return;
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(content: Text(error.code == 'network-request-failed'
+                        ? 'Network error. Please try again.'
+                        : 'Could not send the reset email. Please try again.')),
+                  );
+                } finally {
+                  if (dialogContext.mounted) update(() => sending = false);
+                }
+              },
+              icon: const Icon(Icons.mail_outline_rounded, size: 18),
+              label: Text(sending ? 'Sending...' : 'Send reset link'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _field(String label, {bool email = false, bool password = false,
     bool confirm = false}) {
     return TextFormField(
@@ -6896,6 +6987,8 @@ class _RegisterPageState extends State<RegisterPage> {
           ? emailController
           : label == 'Full name'
           ? nameController
+          : label == 'Organization name'
+          ? organizationController
           : null,
       obscureText: (password || confirm) && !showPassword,
       keyboardType: email ? TextInputType.emailAddress : TextInputType.text,
@@ -7000,6 +7093,15 @@ class _RegisterPageState extends State<RegisterPage> {
                           _field('Email address', email: true),
                           const SizedBox(height: 14),
                           _field('Password', password: true),
+                          if (!createAccount) ...[
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: isSubmitting ? null : _showPasswordReset,
+                                child: const Text('Forgot password?'),
+                              ),
+                            ),
+                          ],
                           if (createAccount) ...[
                             const SizedBox(height: 14),
                             _field('Confirm password', confirm: true),
@@ -7009,7 +7111,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               decoration: const InputDecoration(labelText: 'I am registering as'),
                               items: const [
                                 DropdownMenuItem(value: 'Individual', child: Text('Individual learner')),
-                                DropdownMenuItem(value: 'Employer', child: Text('Employer / organization')),
+                                DropdownMenuItem(value: 'Employer', child: Text('Employer / organization (approval required)')),
                               ],
                               onChanged: (value) => setState(() => accountType = value ?? 'Individual'),
                             ),
@@ -7017,7 +7119,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               const SizedBox(height: 14),
                               _field('Organization name'),
                               const SizedBox(height: 9),
-                              const Text('Corporate access will require admin approval.',
+                              const Text('After sign up, complete an application for administrator approval.',
                                   style: TextStyle(fontSize: 12, color: Colors.black54)),
                             ],
                           ],
@@ -7064,6 +7166,8 @@ class _RegisterPageState extends State<RegisterPage> {
         passwordController.clear();
         emailController.clear();
         nameController.clear();
+        organizationController.clear();
+        accountType = 'Individual';
       }),
       style: OutlinedButton.styleFrom(
         backgroundColor: selected ? AppColors.iceBlue : Colors.white,
@@ -7805,12 +7909,12 @@ class SiteFooter extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '© 2026 MT Alchemy • Flutter UI Prototype',
+                      '© 2026 MT Alchemy. All rights reserved.',
                       style: TextStyle(color: Colors.white38, fontSize: 11),
                     ),
                   ),
                   Text(
-                    'Prototype data where noted',
+                    'Demo checkout — no real payments',
                     style: TextStyle(color: Colors.white38, fontSize: 11),
                   ),
                 ],

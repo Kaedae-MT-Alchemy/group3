@@ -126,8 +126,7 @@ class MTLearningDashboardPage extends StatelessWidget {
                             color: AppColors.blue, fontWeight: FontWeight.w900)),
                       ]),
                       const SizedBox(height: 8),
-                      LinearProgressIndicator(value: percentage / 100, minHeight: 11,
-                          borderRadius: BorderRadius.circular(16)),
+                      MTAnimatedProgressBar(value: percentage / 100, height: 11),
                       const SizedBox(height: 22),
                       if (enrolled) ...[
                         ...List.generate(MTProgressService.moduleTitles.length, (index) =>
@@ -329,9 +328,8 @@ class _MTLearningPlayerPageState extends State<MTLearningPlayerPage> {
                       style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 12),
                   Row(children: [
-                    Expanded(child: LinearProgressIndicator(
-                        value: progress?.fraction ?? 0, minHeight: 10,
-                        borderRadius: BorderRadius.circular(12))),
+                    Expanded(child: MTAnimatedProgressBar(
+                        value: progress?.fraction ?? 0, height: 10)),
                     const SizedBox(width: 14),
                     Text('${progress?.percent ?? 0}% completed',
                         style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.blue)),
